@@ -32,6 +32,8 @@
 	],
 	"scripts": {
 		"test": "node --test test/*.test.cjs",
+		"test:sdk": "node --test test/sdk/*.test.cjs",
+		"typecheck": "tsc --project tsconfig.json",
 		"pack:dry-run": "npm pack --dry-run"
 	},
 	"publishConfig": {
@@ -68,6 +70,11 @@
 	"bundleDependencies": [
 		"croner"
 	],
+	"overrides": {
+		"@earendil-works/pi-coding-agent@1.3.0": {
+			"undici": "8.12.3"
+		}
+	},
 	"devDependencies": {
 		"@types/node": "22.19.19",
 		"typescript": "6.0.3"

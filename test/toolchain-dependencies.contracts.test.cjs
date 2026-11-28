@@ -42,6 +42,30 @@ test("the complete compiler dependency closure is development-only and integrity
 	}
 });
 
+test("strict typechecking targets the real extension without declaration stubs", () => {
+	const config = JSON.parse(readFileSync(join(root, "tsconfig.json"), "utf8"));
+	assert.equal(pkg.scripts.typecheck, "tsc --project tsconfig.json");
+	assert.equal(pkg.scripts["test:sdk"], "node --test test/sdk/*.test.cjs");
+	assert.equal(config.compilerOptions.strict, true);
+	assert.equal(config.compilerOptions.noEmit, true);
+	assert.notEqual(config.compilerOptions.skipLibCheck, true);
+	assert.notEqual(config.compilerOptions.noCheck, true);
+	assert.equal(config.compilerOptions.paths, undefined);
+	assert.equal(config.compilerOptions.typeRoots, undefined);
+	assert.ok(config.include.includes("extensions/**/*.ts"));
+});
+
+test("both CI workflows install the lock without running lifecycle scripts", () => {
+	for (const name of ["test.yml", "publish-npm.yml"]) {
+		const workflow = readFileSync(
+			join(root, ".github/workflows", name),
+			"utf8",
+		);
+		assert.match(workflow, /npm ci --ignore-scripts --omit=peer/);
+		assert.doesNotMatch(workflow, /--package-lock=false/);
+	}
+});
+
 test("tooling does not change production dependencies, bundles or optional host peers", () => {
 	assert.deepEqual(pkg.dependencies, { croner: "10.0.1" });
 	assert.deepEqual(pkg.bundleDependencies, ["croner"]);

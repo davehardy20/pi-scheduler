@@ -1,8 +1,13 @@
 # Pi Scheduler
 
-**Scheduled actions for Pi agents: reminders, self-waking prompts, allowlisted structured shell commands, and command-output follow-ups.**
+**Scheduled actions for Pi agents: reminders, self-waking prompts,
+allowlisted structured shell commands, and command-output follow-ups.**
 
-Pi Scheduler is a [Pi](https://github.com/earendil-works/pi) extension that lets an agent schedule future work from inside the conversation. It focuses on **scheduled actions**, not just prompts: the agent can wake itself later, run allowlisted structured commands directly (no shell), pass stdout/stderr to the in-memory follow-up prompt, and decide what to do next.
+Pi Scheduler is a [Pi](https://github.com/earendil-works/pi) extension that lets
+an agent schedule future work from inside the conversation. It focuses on
+**scheduled actions**, not just prompts: the agent can wake itself later, run
+allowlisted structured commands directly (no shell), pass stdout/stderr to the
+in-memory follow-up prompt, and decide what to do next.
 
 ## Why?
 
@@ -13,14 +18,17 @@ Coding agents often need to wait:
 - A long build or test command should be checked later.
 - You want a reminder or a recurring project check.
 
-Without scheduling, the agent has to stop and hope you come back. With Pi Scheduler, it can schedule follow-up work such as:
+Without scheduling, the agent has to stop and hope you come back. With Pi
+Scheduler, it can schedule follow-up work such as:
 
 > “Run `glab pipeline view` every 5 minutes, wake me only on failure, and stop after 10 checks.”
 
 ## Features
 
 - **Self-waking prompts** — schedule a future prompt that wakes the agent in the current Pi session.
-- **Direct, deny-by-default shell scheduling** — run allowlisted structured commands later or repeatedly, validated at scheduling and firing time, never through a shell.
+- **Direct, deny-by-default shell scheduling** — run allowlisted structured
+  commands later or repeatedly, validated at scheduling and firing time,
+  never through a shell.
 - **Command-output follow-ups** — feed stdout/stderr back to the agent with success/failure-specific instructions.
 - **Recurring schedules** — `once`, `interval`, and `cron` schedules for all action types.
 - **Bounded polling** — `maxRuns` disables recurring tasks after a fixed number of executions.
@@ -63,10 +71,12 @@ Pi Scheduler registers these tools for the agent:
 
 | Action | What it does | Best for |
 | --- | --- | --- |
-| `shell` | Runs an allowlisted structured command directly (no shell); exit metadata is persisted, stdout/stderr are passed to the in-memory follow-up prompt only and are NOT persisted | CI polling, tests, status commands |
+| `shell` | Allowlisted structured command (no shell); persists exit metadata only | CI polling, tests, status |
 | `prompt` | Injects a user prompt and wakes the agent | Agentic follow-ups |
 | `notify` | Shows a reminder/notification | Human reminders |
 | `message` | Injects a scheduled custom message | Lightweight status/context messages |
+
+Shell stdout/stderr is passed only to in-memory follow-up prompts, never persisted.
 
 ### Scheduling shell tasks
 
@@ -116,7 +126,8 @@ Cron expressions use `croner`; 6-field expressions with seconds are recommended:
 
 Schedule a direct, allowlisted command every 5 minutes, wake the agent only if
 it fails, and stop after 10 checks. Requires a matching entry in
-`scheduler-policy.json` (see [Scheduled shell execution is deny-by-default](#scheduled-shell-execution-is-deny-by-default)):
+`scheduler-policy.json` (see
+[Scheduled shell execution is deny-by-default](#scheduled-shell-execution-is-deny-by-default)):
 
 ```json
 {
@@ -127,7 +138,7 @@ it fails, and stop after 10 checks. Requires a matching entry in
   "command": { "executable": "glab", "argv": ["pipeline", "view", "123", "--repo", "jl1990/example"] },
   "cwd": "/repo",
   "wakeOn": "failure",
-  "failurePrompt": "The scheduled pipeline check failed or returned a non-zero status. Inspect the pipeline/jobs/logs and propose or apply fixes.",
+  "failurePrompt": "Pipeline check failed or returned non-zero. Inspect logs; propose or apply fixes.",
   "maxRuns": 10,
   "scope": "cwd"
 }
@@ -140,7 +151,7 @@ it fails, and stop after 10 checks. Requires a matching entry in
   "action": "prompt",
   "type": "interval",
   "schedule": "10m",
-  "prompt": "Check whether the deployment has finished. If it failed, inspect logs. If it is still running, continue monitoring.",
+  "prompt": "Check deployment status. If it failed, inspect logs; if still running, continue monitoring.",
   "maxRuns": 6
 }
 ```
@@ -252,7 +263,8 @@ Pi Scheduler focuses on **scheduled actions**:
 - bounded command polling with `maxRuns`
 - prompt/notify/message actions as lightweight companions
 
-The goal is to make command-driven automation simple: schedule the check, pass the result to the agent, and wake the agent only when useful.
+The goal is to make command-driven automation simple: schedule the check,
+pass the result to the agent, and wake the agent only when useful.
 
 ## Important limitations
 
@@ -262,15 +274,44 @@ Pi Scheduler currently uses **in-process timers**:
 - If Pi is closed, tasks do not fire while Pi is closed.
 - Pending/missed tasks are loaded again when the relevant Pi session starts, and due tasks fire then.
 
-This is enough for live agent workflows like CI polling while a Pi session is open. A future version could add OS-level `cron`, `at`, launchd, systemd, or a small daemon for exact wakeups while Pi is not running.
+This is enough for live agent workflows like CI polling while a Pi session is
+open. A future version could add OS-level `cron`, `at`, launchd, systemd, or a
+small daemon for exact wakeups while Pi is not running.
 
 ## Development
 
-Run tests:
+Use Node 24, matching CI. For the Node contracts in a clean checkout:
 
 ```bash
+npm ci --ignore-scripts --omit=peer
 npm test
 ```
+
+Both CI workflows use this locked install with lifecycle scripts disabled.
+The compiler and Node declarations are exact development pins; runtime
+Croner and optional host-provided SDK peers are unchanged.
+
+In an existing Pi SDK development workspace that already provides the real
+Pi SDK `1.3.0`, TypeBox and their declaration dependencies locally, run:
+
+```bash
+npm run typecheck
+npm run test:sdk
+```
+
+The strict project checks the actual extension against real SDK declarations
+without emitting JavaScript, fake declarations, path mappings or skipped
+library checks. The SDK suite checks registration, argument coercion and
+invalid-input rejection without starting Pi sessions, timers or model calls.
+These commands fail if the SDK peers are absent; the clean install above
+does not install optional peers. Do not mistake passing Node contracts for
+completed SDK typechecking.
+
+CI currently runs the SDK-independent Node contracts, not these SDK checks.
+Locked SDK development dependencies and CI typechecking remain a separate
+prerequisite stage to keep the dependency update within review budgets.
+The scoped Undici `8.12.3` override applies to SDK `1.3.0` installations in
+this repository, not to the host Pi installation; review it when upgrading.
 
 Check what will be published to npm:
 
@@ -433,7 +474,7 @@ Recommended workflow:
      "schedule": "5m",
      "name": "pr-123-ci",
      "maxRuns": 12,
-     "prompt": "Check PR #123 CI status. Use gh_safe pr_view (or gh pr view) with statusCheckRollup. If checks are still pending, do nothing and wait for the next scheduled check. If a check failed, inspect logs with gh_safe and apply a minimal fix; bound yourself to at most 3 autonomous fix attempts before stopping and reporting. If checks pass and review is clean, summarize and let the schedule expire."
+     "prompt": "Check PR #123. Follow ~/.pi/agent/scheduler-rules.md (Rule 1)."
    }
    ```
 
@@ -468,7 +509,8 @@ npm version patch   # or minor/major
 git push --follow-tags
 ```
 
-Then create/publish a GitHub Release for the new tag. The workflow will run tests, check package contents, and publish with npm provenance.
+Then create/publish a GitHub Release for the new tag. The workflow will run
+tests, check package contents, and publish with npm provenance.
 
 ## Security notes
 
