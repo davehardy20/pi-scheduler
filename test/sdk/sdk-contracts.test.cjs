@@ -69,7 +69,7 @@ function legacyPreparation(args) {
 test("development SDK alone overrides Undici to the security-patched release", () => {
 	const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 	assert.deepEqual(pkg.overrides, {
-		"@earendil-works/pi-coding-agent@1.3.0": { undici: "8.12.3" },
+		"@earendil-works/pi-coding-agent": { undici: "8.12.3" },
 	});
 	const sdkRequire = createRequire(
 		join(

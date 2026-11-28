@@ -310,8 +310,11 @@ completed SDK typechecking.
 CI currently runs the SDK-independent Node contracts, not these SDK checks.
 Locked SDK development dependencies and CI typechecking remain a separate
 prerequisite stage to keep the dependency update within review budgets.
-The scoped Undici `8.12.3` override applies to SDK `1.3.0` installations in
-this repository, not to the host Pi installation; review it when upgrading.
+The package-scoped Undici `8.12.3` override patches the local coding-agent
+SDK without changing its optional `*` peer range or the host Pi installation.
+Use the audited SDK `1.3.0` workspace and review this override when upgrading.
+The Node suite uses npm's bundled lockfile loader offline to catch override
+conflicts before CI; it does not install packages or change `node_modules`.
 
 Check what will be published to npm:
 

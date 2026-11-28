@@ -1,8 +1,9 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const { join } = require("node:path");
+const { existsSync, readFileSync, realpathSync } = require("node:fs");
+const { createRequire } = require("node:module");
+const { dirname, join } = require("node:path");
 const test = require("node:test");
 
 const root = join(__dirname, "..");
@@ -53,6 +54,33 @@ test("strict typechecking targets the real extension without declaration stubs",
 	assert.equal(config.compilerOptions.paths, undefined);
 	assert.equal(config.compilerOptions.typeRoots, undefined);
 	assert.ok(config.include.includes("extensions/**/*.ts"));
+});
+
+test("npm can load the committed lock without overriding direct optional peers", async () => {
+	// Use the npm bundled with Node, as CI does. loadVirtual only reads the
+	// committed metadata: no install, network, scripts or node_modules changes.
+	const bin = dirname(process.execPath);
+	const cli = [
+		join(bin, "node_modules/npm/bin/npm-cli.js"),
+		join(bin, "npm"),
+	].find(existsSync);
+	assert.ok(cli, "the Node installation must provide npm");
+	const npmRequire = createRequire(realpathSync(cli));
+	const Arborist = npmRequire("@npmcli/arborist");
+	const tree = await new Arborist({
+		path: root,
+		packageLock: true,
+		offline: true,
+		ignoreScripts: true,
+		omit: ["peer"],
+	}).loadVirtual();
+	const peer = tree.edgesOut.get("@earendil-works/pi-coding-agent");
+	assert.equal(peer.rawSpec, "*");
+	assert.equal(peer.spec, peer.rawSpec);
+	assert.equal(
+		tree.inventory.get("node_modules/typescript").version,
+		pkg.devDependencies.typescript,
+	);
 });
 
 test("both CI workflows install the lock without running lifecycle scripts", () => {
