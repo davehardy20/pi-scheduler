@@ -17,8 +17,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - name: Validate package metadata
-        run: npm install --package-lock=false --ignore-scripts
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --omit=peer
       - name: Run tests
         run: npm test
       - name: Check npm package contents

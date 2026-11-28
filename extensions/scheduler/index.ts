@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
-import { StringEnum } from "@earendil-works/pi-ai";
+import { StringEnum, validateToolArguments } from "@earendil-works/pi-ai";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -247,7 +247,7 @@ export default function schedulerExtension(pi: ExtensionAPI) {
 	}
 
 	function visibleTasks(ctx = activeCtx): ScheduledTask[] {
-		const all = engine.snapshot();
+		const all: ScheduledTask[] = engine.snapshot();
 		if (!ctx) return all;
 		return all.filter((task) => taskBelongsToSession(task, ctx));
 	}
@@ -534,8 +534,9 @@ export default function schedulerExtension(pi: ExtensionAPI) {
 	pi.on("session_start", async (_event, ctx) => {
 		activeCtx = ctx;
 		engine.bind({
-			isInScope: (task) => taskBelongsToSession(task, ctx),
-			execute: (task, isLive) => executeTask(task, ctx, isLive),
+			isInScope: (task: ScheduledTask) => taskBelongsToSession(task, ctx),
+			execute: (task: ScheduledTask, isLive: () => boolean) =>
+				executeTask(task, ctx, isLive),
 			reportTaskFailure,
 			reportPersistenceFailure,
 			onChange: () => updateStatus(ctx),
@@ -882,16 +883,24 @@ export default function schedulerExtension(pi: ExtensionAPI) {
 			),
 		}),
 		prepareArguments(args) {
-			if (!args || typeof args !== "object") return args;
+			if (!args || typeof args !== "object" || Array.isArray(args)) {
+				throw new Error("schedule_task arguments must be an object");
+			}
 			const input = args as Record<string, any>;
-			if (
+			const prepared =
 				input.schedule === undefined &&
 				input.when === undefined &&
 				typeof input.whenText === "string"
-			) {
-				return { ...input, when: input.whenText };
-			}
-			return args;
+					? { ...input, when: input.whenText }
+					: input;
+			// The hook promises schema-conforming values. Use Pi's own validator
+			// so coercion and optional-null handling match its execution pipeline.
+			return validateToolArguments(this, {
+				type: "toolCall",
+				id: "schedule-task-prepare",
+				name: this.name,
+				arguments: prepared,
+			});
 		},
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const task = await createAndSchedule(params, ctx);
@@ -1062,9 +1071,7 @@ export default function schedulerExtension(pi: ExtensionAPI) {
 					const visibleRemoved = core.removeScheduledTask(visible, params.id);
 					result = core.removeScheduledTask(current, visibleRemoved.id);
 				} else {
-					const updates = { ...params };
-					delete updates.action;
-					delete updates.id;
+					const { action: _action, id: _id, ...updates } = params;
 					result = core.updateScheduledTask(
 						visible,
 						params.id,

@@ -1,0 +1,18 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "Preserve",
+		"moduleResolution": "Bundler",
+		"customConditions": ["node"],
+		"lib": ["ES2022", "DOM"],
+		"types": ["node"],
+		"strict": true,
+		"noEmit": true
+	},
+	"include": [
+		"extensions/**/*.ts",
+		"extensions/**/*.tsx",
+		"extensions/**/*.mts",
+		"extensions/**/*.cts"
+	]
+}
