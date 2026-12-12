@@ -144,3 +144,23 @@ test("preparation preserves alias precedence, coercion, nulls, and invalid-input
 		assert.deepEqual(actual, expected);
 	}
 });
+
+
+test("renderer accepts partial and malformed streaming arguments", async () => {
+  const { tool } = await schedulerTool();
+  const theme = {
+    fg(_color, text) { assert.equal(typeof text, "string"); return text; },
+    bold(text) { assert.equal(typeof text, "string"); return text; },
+  };
+  const cases = [
+    [{}, "schedule_task prompt/once "],
+    [{ action: "notify", type: "cron", schedule: "5m", when: "10m" }, "schedule_task notify/cron 5m"],
+    [{ when: "10m" }, "schedule_task prompt/once 10m"],
+    [{ action: 3, type: {}, schedule: [], when: "10m" }, "schedule_task prompt/once 10m"],
+    [{ action: null, type: false, schedule: { toString() { throw Error("unsafe coercion"); } } }, "schedule_task prompt/once "],
+  ];
+  for (const [args, expected] of cases) {
+    const rendered = tool.renderCall(args, theme);
+    assert.equal(rendered.render(200).join("").trimEnd(), expected.trimEnd());
+  }
+});
