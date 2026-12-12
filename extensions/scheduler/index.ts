@@ -915,8 +915,16 @@ export default function schedulerExtension(pi: ExtensionAPI) {
 			};
 		},
 		renderCall(args, theme) {
+			const action = typeof args.action === "string" ? args.action : "prompt";
+			const type = typeof args.type === "string" ? args.type : "once";
+			const schedule =
+				typeof args.schedule === "string"
+					? args.schedule
+					: typeof args.when === "string"
+						? args.when
+						: "";
 			return new Text(
-				`${theme.fg("toolTitle", theme.bold("schedule_task"))} ${theme.fg("muted", args.action ?? "prompt")}/${theme.fg("muted", args.type ?? "once")} ${theme.fg("accent", args.schedule ?? args.when ?? "")}`,
+				`${theme.fg("toolTitle", theme.bold("schedule_task"))} ${theme.fg("muted", action)}/${theme.fg("muted", type)} ${theme.fg("accent", schedule)}`,
 				0,
 				0,
 			);
